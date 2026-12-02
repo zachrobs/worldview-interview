@@ -58,6 +58,14 @@ nav.rail{border-right:1px solid var(--line);background:var(--panel);overflow:aut
 .rail button.result{grid-template-columns:1fr auto;width:calc(100% - 24px);margin:6px 12px;padding:11px 12px;border:1px solid var(--accent);border-left:1px solid var(--accent);border-radius:10px;background:var(--panel);font-weight:600}
 .rail button.result:hover{background:var(--accent-soft)}
 .rail button.result[aria-current="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.rail .seg{display:flex;margin:4px 12px 8px;width:max-content;max-width:calc(100% - 24px)}
+.rail .seg[hidden]{display:none}
+.rail .seglabel{padding:0 8px;font-size:11px}
+.rail .seg button{display:block;width:auto;padding:4px 10px;font-size:12px;border:0;border-left:1px solid var(--line);border-radius:0;background:var(--panel);grid-template-columns:none}
+.rail .seg button:hover{background:var(--bg)}
+.rail .seg button[aria-pressed="true"],.rail .seg button[aria-pressed="true"]:hover{background:var(--accent);color:var(--accent-ink)}
+.cmpbtn{border-color:var(--accent);font-weight:600}
+.cmpbtn[aria-current="true"]{background:var(--accent-soft)}
 .rail .sub{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:2px}
 .rail .tid{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
 .rail .tname{font-size:14px;line-height:1.3}
@@ -178,6 +186,7 @@ a.btn{color:var(--ink);text-decoration:none;display:inline-block;font-size:14px;
     <div class="actions">
       <div class="seg" id="voiceSeg" hidden role="group" aria-label="How Claude asks questions"><span class="seglabel">Claude asks</span><button id="vOn" type="button" aria-pressed="true">Out loud</button><button id="vOff" type="button" aria-pressed="false">Text only</button></div>
       <a class="btn primary example" href="/example-report.html" target="_blank" rel="noopener">Example report <span aria-hidden="true">↗</span></a>
+      <button class="btn cmpbtn" id="btnCmp" type="button">Candidate comparison</button>
       <button class="btn" id="btnData" type="button">Save or load progress</button>
       <button class="btn" id="btnClear" type="button">Clear my data</button>
     </div>
@@ -552,8 +561,10 @@ function reinterview(id){ const s=state.topics[id]; s.messages=[]; s.draft=null;
 function setCurrent(id){ stopSpeech(); convo=false; paused=false; clearTimeout(silT); clearTimeout(idleT); clearTimeout(watchT); starting=false; micMsg=""; if(dict&&dictOn) dict.stop().catch(()=>{}); state.current=id; scheduleSave(); render(); window.scrollTo({top:0}); }
 
 /* ---------- Rendering ---------- */
+const segEl=document.getElementById("voiceSeg");
 function renderRail(){
   const rail=$("#rail"); rail.textContent="";
+  rail.append(segEl);
   const sel=$("#pick"); sel.textContent="";
   rail.append(el("div",{class:"rhead",text:"Interview"}));
   for(const t of ITEMS){
@@ -568,11 +579,9 @@ function renderRail(){
   rail.append(el("button",{type:"button",class:"result","aria-current":String(state.current==="RPT"),onclick:()=>setCurrent("RPT")},
     el("span",{class:"tname"},"Your report",ready?null:el("span",{class:"sub",text:"Finish all 19 areas first"})), el("span",{class:"pill "+(ready?"done":""),text:rl})));
   const ro=el("option",{value:"RPT",text:"RPT  Your report ("+rl+")"}); if(state.current==="RPT") ro.selected=true; sel.append(ro);
-  const cl=ready?(state.cand.result?"Ready":"Start"):"Locked";
-  rail.append(el("div",{class:"rhead split",text:"Next step"}));
-  rail.append(el("button",{type:"button",class:"result","aria-current":String(state.current==="CMP"),onclick:()=>setCurrent("CMP")},
-    el("span",{class:"tname"},"Candidate comparison",el("span",{class:"sub",text:ready?"Uses your interview answers":"Finish the interview first"})), el("span",{class:"pill "+(ready?"done":""),text:cl})));
-  const co=el("option",{value:"CMP",text:"CMP  Candidate comparison ("+cl+")"}); if(state.current==="CMP") co.selected=true; sel.append(co);
+  const bc=$("#btnCmp"); bc.textContent="Candidate comparison"+(ready?"":" (locked)");
+  bc.title=ready?"Compare candidates with your interview answers":"Finish the worldview interview first";
+  bc.setAttribute("aria-current",String(state.current==="CMP"));
 }
 function scale(label,ends,value,onPick){
   const dots=el("div",{class:"dots",role:"group","aria-label":label});
@@ -1248,6 +1257,7 @@ $("#btnClear").addEventListener("click",()=>{
   for(const t of ITEMS){ state.topics[t.id]={messages:[],draft:null,final:null,editing:false}; }
   state.report=null; state.cand={names:["","","","",""],result:null}; cmpStatus=[]; state.current="YR"; active.clear(); render();
 });
+$("#btnCmp").addEventListener("click",()=>setCurrent("CMP"));
 $("#btnData").addEventListener("click",()=>{ $("#dataMsg").textContent=""; $("#dataDlg").showModal(); });
 $("#dataSave").addEventListener("click",saveData);
 $("#dataLoad").addEventListener("click",()=>$("#dataFile").click());
