@@ -584,17 +584,19 @@ function renderPanel(){
   if(busy) thread.append(el("div",{class:"msg ai wait",text:"Thinking..."}));
   else if(lastAi && (!voiceOK||!voiceOn)) thread.append(el("div",{class:"msg ai",text:lastAi.text}));
   else if(lastAi) thread.append(el("div",{class:"vstatus"+(speaking?" live":"")},
-    el("span",{class:"dot"}), el("span",{text:speaking?"Claude is speaking to you...":dictOn?(convo?"Listening. Just talk, and pause when you are done.":"Listening. Tap Done speaking when you are finished."):micMsg?micMsg:starting?"Starting the microphone. If your browser asks for permission, choose Allow.":paused?"Paused. Tap Engage speech mode to continue.":needTap?"Your browser needs a tap to start listening. Tap Engage speech mode.":"Your turn. Tap Engage speech mode."})));
+    el("span",{class:"dot"}), el("span",{text:speaking?"Claude is speaking to you...":dictOn?(convo?"Listening. Just talk, and pause when you are done.":"Listening. Tap Done speaking when you are finished."):micMsg?micMsg:starting?"Starting the microphone. If your browser asks for permission, choose Allow.":paused?"Paused. Tap Resume conversation to continue.":needTap?"Your browser needs a tap to start listening. Tap Resume conversation.":"Your turn. Tap Resume conversation."})));
   p.append(thread);
   if(!s.messages.length){
     p.append(el("div",{class:"row"},el("button",{class:"btn primary",type:"button",disabled:busy,onclick:()=>startInterview(id),text:voiceOK&&voiceOn?"Start voice interview":"Start the interview"})),
-      el("p",{class:"note",text:yr?(voiceOK&&voiceOn?"Claude will ask a couple of questions about your year out loud. After each one, tap Engage speech mode and just talk. You can pause or tap Done speaking at any time. ":"Claude will ask a couple of questions about your year. ")+"It drafts your note once it has enough.":(voiceOK&&voiceOn?"Claude will ask you questions out loud, one at a time. After each one, tap Engage speech mode and just talk. You can pause or tap Done speaking at any time. ":"Claude will ask you questions one at a time. ")+"It covers where you stand, your confidence, what shaped your view, the best opposing view, and what would change your mind. Answer as messy as you like. Claude drafts your entry once it has enough."}));
+      el("p",{class:"note",text:yr?(voiceOK&&voiceOn?"Claude will ask a couple of questions about your year out loud. The microphone turns on by itself after each question, so just talk and pause when you are done. You can pause the conversation or tap Done speaking at any time. ":"Claude will ask a couple of questions about your year. ")+"It drafts your note once it has enough.":(voiceOK&&voiceOn?"Claude will ask you questions out loud, one at a time. The microphone turns on by itself after each question, so just talk and pause when you are done. You can pause the conversation or tap Done speaking at any time. ":"Claude will ask you questions one at a time. ")+"It covers where you stand, your confidence, what shaped your view, the best opposing view, and what would change your mind. Answer as messy as you like. Claude drafts your entry once it has enough."}));
   }else{
     const showBox=typing||!dict;
     const ta=el("textarea",{id:"answer","aria-label":"Your typed answer",placeholder:"Type your answer",hidden:!showBox});
     ta.value=keepText;
     ta.addEventListener("keydown",e=>{ if((e.metaKey||e.ctrlKey)&&e.key==="Enter"){ e.preventDefault(); sendAnswer(id); } });
-    const mic=dict?el("button",{class:"btn primary mic"+(dictOn?" on":""),type:"button",id:"mic",disabled:busy||starting,text:dictOn?"Done speaking":starting?"Starting microphone...":"Engage speech mode",onclick:()=>toggleMic(id)}):null;
+    const showMic=dict&&(dictOn||starting||(!speaking&&!busy));
+    const idleLabel=(voiceOK&&voiceOn)?"Resume conversation":"Dictate my answer";
+    const mic=showMic?el("button",{class:"btn primary mic"+(dictOn?" on":""),type:"button",id:"mic",disabled:busy||starting,text:dictOn?"Done speaking":starting?"Starting microphone...":idleLabel,onclick:()=>toggleMic(id)}):null;
     const typeBtn=dict?el("button",{class:"btn",type:"button",disabled:busy,onclick:()=>{typing=!typing;render();},text:typing?"Hide typing":"Type instead"}):null;
     p.append(el("div",{class:"composer"},ta,
       el("div",{class:"row"},
@@ -653,7 +655,7 @@ function startListening(){
   clearTimeout(silT); clearTimeout(idleT); clearTimeout(watchT); heard=false; micMsg=""; starting=true;
   const ta=$("#answer"); if(ta) ta.value="";
   watchT=setTimeout(()=>{
-    if(!dictOn){ starting=false; convo=false; micMsg="The microphone did not start. Check that your browser allows microphone access for this page, then tap Engage speech mode."; render(); }
+    if(!dictOn){ starting=false; convo=false; micMsg="The microphone did not start. Check that your browser allows microphone access for this page, then tap Resume conversation."; render(); }
   },6000);
   dict.start().then(()=>{
     needTap=false;
@@ -663,7 +665,7 @@ function startListening(){
     const c=e&&e.code;
     if((c==="not_granted"||c==="error")&&dict===dictNative&&dictAlt){ dict=dictAlt; startListening(); return; }
     if(c==="not_granted"){ dict=null; convo=false; micMsg="Microphone access is turned off for this page, so you can type your answers instead."; }
-    else if(c==="dismissed"){ convo=false; micMsg="The microphone permission prompt was dismissed. Tap Engage speech mode to try again."; }
+    else if(c==="dismissed"){ convo=false; micMsg="The microphone permission prompt was dismissed. Tap Resume conversation to try again."; }
     else { needTap=true; }
     render();
   });
