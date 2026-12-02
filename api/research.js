@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
     "If several well known people share the name and the entry does not settle which, set ambiguous to true, research the most prominent current officeholder or declared candidate, and say who you chose in note. " +
     "If you cannot find the person, set found to false.\n\n" +
     "Topics\n" + list + "\n\n" +
-    "Return only JSON with keys name, office, found, ambiguous, note, topics. name is the person's full name. office is their current or sought office. " +
+    "Return only JSON with keys name, office, found, ambiguous, note, topics. name is the person's full name. office is a short title only, such as U.S. Senator for Ohio or Former U.S. President, in no more than 8 words, with no description of their activities, endorsements, or party. " +
     "note is one short sentence about anything the reader should know, such as thin coverage, and may be empty. " +
     "topics is a list of objects with keys id, views, record. views is 1 or 2 plain sentences on their stated position. record is 1 or 2 plain sentences on concrete past actions, with approximate dates where known. " +
     "Use an empty string when you found nothing for that topic. Do not use em dashes, colons, or semicolons in any value.";
