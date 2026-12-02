@@ -56,7 +56,7 @@ h1{font-family:var(--font-display);font-size:32px;line-height:1.15;margin:4px 0 
 .srange{position:absolute;top:0;height:100%;background:var(--accent-soft);border:1px solid var(--accent);border-radius:6px;box-sizing:border-box}
 .sdot{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--accent);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--accent)}
 .sends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
-@media print{.row,.sample .noprint{display:none!important}body{background:#fff;color:#000}.card{break-inside:avoid}}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}:root:root:root{--bg:#fff;--panel:#fff;--ink:#16202a;--muted:#5b6876;--line:#d9dfe5;--accent:#0e6b6b;--accent-ink:#fff;--accent-soft:#dff0ef;--warn:#9a5b00;--warn-soft:#fbeed3;}.strack{border:1px solid var(--line)}.card{box-shadow:none}.row,.sample .noprint{display:none!important}body{background:#fff;color:#000}.card{break-inside:avoid}}
 </style>
 </head>
 <body>
