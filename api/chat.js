@@ -15,6 +15,7 @@ module.exports = async (req, res) => {
   if (typeof prompt !== "string" || !prompt || prompt.length > 80000) {
     return res.status(400).json({ error: "Bad request" });
   }
+  const maxTokens = Math.min(Math.max(parseInt(body.max_tokens, 10) || 2500, 500), 8000);
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -25,7 +26,7 @@ module.exports = async (req, res) => {
       },
       body: JSON.stringify({
         model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
-        max_tokens: 2500,
+        max_tokens: maxTokens,
         messages: [{ role: "user", content: prompt }],
       }),
     });
