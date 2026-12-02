@@ -111,6 +111,15 @@ dialog p{margin:6px 0}
 .vstatus{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-weight:500;align-self:flex-start}
 .vstatus .dot{width:12px;height:12px;border-radius:50%;background:var(--muted);flex:none}
 .vstatus.live .dot{background:var(--accent);box-shadow:0 0 0 6px var(--accent-soft)}
+a.btn{color:var(--ink);text-decoration:none;display:inline-block;font-size:14px;line-height:1.4}
+.phead{display:flex;justify-content:space-between;gap:10px;margin:14px 0 4px;font-size:13px;color:var(--muted)}
+.phead b{color:var(--ink);font-size:14px}
+.crow{display:grid;grid-template-columns:minmax(120px,1.6fr) 2fr 52px;gap:10px;align-items:center;margin:3px 0;font-size:13px}
+.ctrack{background:var(--line);border-radius:6px;height:10px;overflow:hidden}
+.ctrack i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.cval{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.who{display:flex;gap:12px;align-items:center;margin:8px 0 4px}
+.avatar{width:46px;height:46px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:600;font-size:17px;flex:none}
 @media print{header.top,nav.rail,.mobile-pick,.row{display:none!important}.app{display:block}body{background:#fff;color:#000}.card{break-inside:avoid}}
 @media (max-width:820px){
   .app{grid-template-columns:1fr}
@@ -129,6 +138,7 @@ dialog p{margin:6px 0}
     <div class="progress"><span id="progText">0 of 19 done</span><div class="bar"><i id="progBar"></i></div></div>
     <div class="actions">
       <div class="seg" id="voiceSeg" hidden role="group" aria-label="How Claude asks questions"><span class="seglabel">Claude asks</span><button id="vOn" type="button" aria-pressed="true">Out loud</button><button id="vOff" type="button" aria-pressed="false">Text only</button></div>
+      <a class="btn" href="/example-report.html" target="_blank" rel="noopener">Example report</a>
       <button class="btn" id="btnClear" type="button">Clear my data</button>
       <button class="btn" id="btnCopy" type="button">Copy 2026 rows</button>
       <button class="btn primary" id="btnXlsx" type="button">Download .xlsx</button>
@@ -778,7 +788,7 @@ async function initTts(){
 }
 
 /* ---------- Report ---------- */
-const REPORT_RULES = "You write a short personal report for one person from the entries they recorded in an annual tracker. Use only what is in the entries. Never invent opinions, events, or facts, and never state current events or specific statistics. Stay neutral and do not endorse or criticize any view. Return only JSON with keys overview, strongest, shifts, follow. overview is 2 to 3 plain sentences describing the overall picture of their year and views. strongest is a list of up to 5 objects with keys topic and summary, for the views they hold most strongly, judged by how forcefully they state them and how confident they say they are, each with a one or two sentence summary. shifts is a list of up to 5 objects with keys topic and summary, for the biggest changes in their perspective that they described, such as a view they changed or what moved them. If they described none, return an empty list. follow is a list of 5 to 8 objects with keys topic, item, and why. item is a specific kind of development, question, or body of evidence to keep an eye on, such as a type of data, a policy debate, a court or legislative area, or a research field, chosen from their takes, concerns, and open questions. why is one sentence linking it to what they said. Where their steelman or open question suggests it, include opposing viewpoints worth reading. Do not use em dashes, colons, or semicolons in any value. Use plain language.";
+const REPORT_RULES = "You write a short personal report for one person from the entries they recorded in an annual tracker. Keep it brief. Use only what is in the entries. Never invent opinions, events, or facts, and never state current events or specific statistics. Stay neutral and do not endorse or criticize any view. Return only JSON with keys overview, strongest, shifts, follow, match. overview is exactly 2 plain sentences describing the overall picture of their views. strongest is a list of up to 3 objects with keys topic and summary, for the views they hold most strongly, judged by how forcefully they state them and how confident they say they are, each summary one short sentence. shifts is a list of up to 3 objects with keys topic and summary, for the biggest changes in perspective they described, each summary one short sentence. If they described none, return an empty list. follow is a list of 3 to 5 objects with keys topic, item, and why. item is one short phrase naming a kind of development, debate, or body of evidence to keep an eye on, chosen from their takes, concerns, and open questions. why is one short sentence linking it to what they said. match is an object with keys name, role, overlap, differ. It names one real elected official whose publicly known policy positions overlap most with the positions in the entries. Judge only from topics where the entries state a clear stand on a policy question, and ignore topics about personal philosophy, such as meaning, mind, or knowledge. Treat every party and ideology the same way and do not favor any. If the entries do not indicate a country, use the United States. Pick someone you are confident is a current officeholder and well known enough that their positions are widely documented. name is the person's name with no title. role is their office. overlap is one sentence naming the topics where they line up. differ is one sentence naming topics where they likely differ. Do not claim exact votes or quotes. If the entries show too few clear policy positions, or the views are too mixed for a fair match, set name to an empty string and put one sentence in overlap explaining why. Do not recommend how to vote. Do not use em dashes, colons, or semicolons in any value. Use plain language.";
 function compileEntries(){
   const parts=[]; const y=state.topics.YR.final; if(y) parts.push("Year context\n"+y.note);
   for(const t of TOPICS){ const f=state.topics[t.id].final; if(!f) continue;
@@ -792,16 +802,59 @@ function makeReport(){
     if(a<0||b<a) throw new Error("The report came back in an unexpected form. Try again.");
     const o=JSON.parse(txt.slice(a,b+1));
     const list=(v,keys)=>(Array.isArray(v)?v:[]).map(x=>{ const r={}; for(const k of keys) r[k]=String(x&&x[k]||"").trim(); return r; }).filter(r=>r[keys[0]]||r[keys[keys.length-1]]);
-    state.report={overview:String(o.overview||"").trim(), strongest:list(o.strongest,["topic","summary"]), shifts:list(o.shifts,["topic","summary"]), follow:list(o.follow,["topic","item","why"])};
+    const m=o.match||{}; const ms=k=>String(m[k]||"").trim();
+    state.report={overview:String(o.overview||"").trim(), strongest:list(o.strongest,["topic","summary"]).slice(0,3), shifts:list(o.shifts,["topic","summary"]).slice(0,3), follow:list(o.follow,["topic","item","why"]).slice(0,5), match:{name:ms("name"),role:ms("role"),overlap:ms("overlap"),differ:ms("differ")}};
   });
 }
 function reportText(){
   const r=state.report; if(!r) return "";
   const L=[]; L.push("Your report"); L.push(""); L.push(r.overview); L.push("");
+  L.push("Your confidence by topic");
+  for(const g of pillarGroups()){ L.push(g.name+" (average "+g.avg+")"); for(const t of g.rows) L.push("- "+t.name+" "+(t.conf?t.conf+" of 5":"n/a")); } L.push("");
   L.push("Your strongest views"); for(const x of r.strongest) L.push("- "+x.topic+". "+x.summary); L.push("");
   L.push("Biggest shifts in your thinking"); if(r.shifts.length) for(const x of r.shifts) L.push("- "+x.topic+". "+x.summary); else L.push("You did not describe a shift this year."); L.push("");
-  L.push("Things to follow"); for(const x of r.follow) L.push("- "+x.topic+". "+x.item+" "+x.why);
+  L.push("Things to follow"); for(const x of r.follow) L.push("- "+x.topic+". "+x.item+". "+x.why);
+  const m=r.match;
+  if(m){ L.push(""); L.push("Closest match among elected officials");
+    if(m.name){ L.push(m.name+(m.role?", "+m.role:"")); L.push("Where you line up. "+m.overlap); if(m.differ) L.push("Where you differ. "+m.differ); }
+    else L.push(m.overlap||"Your answers did not show enough clear policy positions to suggest a match.");
+    L.push("This comes from Claude's general knowledge, which may be out of date. It is not a voting recommendation."); }
   return L.join("\n");
+}
+function pillarGroups(){
+  const gs=[];
+  for(const t of TOPICS){
+    let g=gs.find(x=>x.name===t.pillar); if(!g){ g={name:t.pillar,rows:[]}; gs.push(g); }
+    const f=state.topics[t.id].final; const c=f?Number(f.confidence)||0:0;
+    g.rows.push({name:t.name,conf:c});
+  }
+  for(const g of gs){ const v=g.rows.filter(r=>r.conf); g.avg=v.length?(v.reduce((a,r)=>a+r.conf,0)/v.length).toFixed(1):"n/a"; }
+  return gs;
+}
+function chartCard(){
+  const c=el("div",{class:"card"},el("h3",{text:"Your confidence by topic"}),
+    el("p",{class:"why",text:"Bars show how sure you said you were. 1 means I don't know what I'm talking about. 5 means I could write a textbook."}));
+  for(const g of pillarGroups()){
+    c.append(el("div",{class:"phead"},el("b",{text:g.name}),el("span",{text:"average "+g.avg})));
+    for(const t of g.rows) c.append(el("div",{class:"crow"},el("span",{class:"cname",text:t.name}),
+      el("span",{class:"ctrack"},el("i",{style:"width:"+(t.conf/5*100)+"%"})),
+      el("span",{class:"cval",text:t.conf?t.conf+" of 5":"n/a"})));
+  }
+  return c;
+}
+function matchCard(m){
+  const c=el("div",{class:"card"},el("h3",{text:"Closest match among elected officials"}));
+  if(m&&m.name){
+    const ini=m.name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+    c.append(el("div",{class:"who"},el("span",{class:"avatar","aria-hidden":"true",text:ini}),
+      el("div",{},el("b",{text:m.name}),el("div",{class:"why",text:m.role||""}))),
+      el("p",{class:"final-take"},el("b",{text:"Where you line up. "}),m.overlap),
+      m.differ?el("p",{class:"final-take"},el("b",{text:"Where you differ. "}),m.differ):null);
+  } else {
+    c.append(el("p",{class:"final-take",text:(m&&m.overlap)||"Your answers did not show enough clear policy positions to suggest a match."}));
+  }
+  c.append(el("p",{class:"why",text:"This comes from Claude's general knowledge, which may be out of date, so check that this person is still in office. It compares policy views only and is not a voting recommendation."}));
+  return c;
 }
 function renderReport(){
   const p=$("#panel"); p.textContent="";
@@ -813,7 +866,7 @@ function renderReport(){
     return;
   }
   if(!state.report){
-    p.append(el("p",{class:"scope",text:"All "+ITEMS.length+" areas are done. Claude will summarize your strongest views, your biggest shifts, and things worth following."}),
+    p.append(el("p",{class:"scope",text:"All "+ITEMS.length+" areas are done. Claude will write a short report with a chart of your confidence, your strongest views, your biggest shifts, things to follow, and the elected official whose policy views are closest to yours."}),
       el("div",{class:"row"},el("button",{class:"btn primary",type:"button",disabled:busy,onclick:makeReport,text:busy?"Writing your report...":"Create my report"})));
     if(errMsg) p.append(el("div",{class:"err",role:"alert",text:errMsg}));
     return;
@@ -822,9 +875,11 @@ function renderReport(){
   const sec=(title,items,fmt,empty)=>el("div",{class:"card"},el("h3",{text:title}),
     ...(items.length?items.map(x=>el("p",{class:"final-take"},...fmt(x))):[el("p",{class:"why",text:empty||""})]));
   p.append(el("p",{class:"scope",text:r.overview}),
+    chartCard(),
     sec("Your strongest views",r.strongest,x=>[el("b",{text:x.topic+". "}),x.summary]),
     sec("Biggest shifts in your thinking",r.shifts,x=>[el("b",{text:x.topic+". "}),x.summary],"You did not describe a shift this year. This was your first year, so shifts will show up when you repeat the interview next year."),
-    sec("Things to follow",r.follow,x=>[el("b",{text:x.topic+". "}),x.item+" ",el("span",{class:"why",text:x.why})]),
+    sec("Things to follow",r.follow,x=>[el("b",{text:x.topic+". "}),x.item+". ",el("span",{class:"why",text:x.why})]),
+    matchCard(r.match),
     el("div",{class:"row"},
       el("button",{class:"btn primary",type:"button",onclick:async()=>{ const ok=await copyText(reportText()); $("#rptMsg").textContent=ok?"Copied.":"Copy was blocked here."; },text:"Copy report"}),
       el("button",{class:"btn",type:"button",onclick:()=>window.print(),text:"Print or save as PDF"}),
