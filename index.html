@@ -158,6 +158,7 @@ dialog p{margin:6px 0}
   <p><input id="lockInput" type="password" autocomplete="current-password" aria-label="Passcode" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit"></p>
   <div class="row"><button class="btn primary" id="lockBtn" type="button">Unlock</button></div>
   <p class="err" id="lockMsg" role="alert"></p>
+  <p class="note">Curious what you get at the end? <a href="/example-report.html" target="_blank" rel="noopener">See an example report</a> (opens in a new tab).</p>
 </dialog>
 <script>
 "use strict";
@@ -807,7 +808,8 @@ function renderReport(){
   p.append(el("div",{class:"crumb",text:"RPT  ·  "+YEAR}), el("h2",{class:"tname",text:"Your report"}));
   if(!allDone()){
     const left=ITEMS.filter(t=>!state.topics[t.id].final).length;
-    p.append(el("p",{class:"scope",text:"Your report unlocks when all "+ITEMS.length+" areas are done. "+left+" left."}));
+    p.append(el("p",{class:"scope",text:"Your report unlocks when all "+ITEMS.length+" areas are done. "+left+" left."}),
+      el("p",{class:"scope"},el("a",{href:"/example-report.html",target:"_blank",rel:"noopener",text:"See an example report"})," (opens in a new tab)."));
     return;
   }
   if(!state.report){
