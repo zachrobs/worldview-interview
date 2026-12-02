@@ -136,17 +136,25 @@ a.btn.example{font-weight:600;padding:8px 16px;box-shadow:0 0 0 3px var(--accent
 .rbar i{display:block;height:100%;background:var(--accent);border-radius:5px}
 .chips{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
 .chip{display:inline-block;font-size:12px;line-height:1.3;padding:2px 8px;border-radius:999px;border:1px solid var(--line);margin:1px 3px 1px 0;white-space:nowrap}
-.chip.a-close{background:color-mix(in srgb,var(--accent) 38%,var(--panel));border-color:var(--accent)}
-.chip.a-partial{background:color-mix(in srgb,var(--accent) 20%,var(--panel))}
-.chip.a-little{background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
-.chip.a-opposed{background:transparent;border-color:var(--ink);font-weight:600}
-.chip.a-unknown{background:transparent;border-style:dashed;color:var(--muted)}
+.chip.b4{background:color-mix(in srgb,var(--accent) 38%,var(--panel));border-color:var(--accent)}
+.chip.b3{background:color-mix(in srgb,var(--accent) 26%,var(--panel))}
+.chip.b2{background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.chip.b1{background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
+.chip.b0{background:transparent;border-color:var(--ink);font-weight:600}
+.chip.bu{background:transparent;border-style:dashed;color:var(--muted)}
+.opt{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin:6px 0 4px}
+.cell{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:3px 8px;margin:2px 0;font-size:12px;font-variant-numeric:tabular-nums}
+.cell .cl{color:var(--muted)}
+.cell.none{border-style:dashed;color:var(--muted)}
+.cell.none b{font-weight:400}
 .rcard{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
 .rtop{display:flex;gap:12px;align-items:center}
 .rname{flex:1;min-width:0}
 .rscore{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .rpct{font-family:var(--font-display);font-size:34px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
 .rbar.big{height:12px;margin:12px 0}
+.rbar i{display:block;height:100%;background:var(--accent);border-radius:5px}
+.rnum{flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:600;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 .metrics{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 10px}
 .metric{min-width:0}
 .mtitle{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
@@ -415,7 +423,7 @@ const SHIFT_2026 = "First time answering";
 const earlierOf = t => [t.carry, t.hint].filter(Boolean).join("\n\n");
 
 /* ---------- State ---------- */
-let state = {current:"YR", topics:{}, report:null, cand:{names:["","","","",""],result:null}};
+let state = {current:"YR", topics:{}, report:null, cand:{names:["","","","",""],result:null,useConf:true}};
 for (const t of ITEMS){ state.topics[t.id] = {messages:[], draft:null, final:null, editing:false}; }
 let busy = false, errMsg = "";
 const active = new Set();
@@ -444,7 +452,7 @@ function mergeSaved(json){
     const d=JSON.parse(json);
     if(d.current && (BY_ID[d.current]||d.current==="RPT"||d.current==="CMP")) state.current=d.current;
     if(d.report&&typeof d.report==="object") state.report=d.report;
-    if(d.cand&&typeof d.cand==="object"){ const nm=Array.isArray(d.cand.names)?d.cand.names.slice(0,5).map(x=>String(x||"")):[]; while(nm.length<5) nm.push(""); state.cand={names:nm,result:(d.cand.result&&Array.isArray(d.cand.result.candidates))?d.cand.result:null}; }
+    if(d.cand&&typeof d.cand==="object"){ const nm=Array.isArray(d.cand.names)?d.cand.names.slice(0,5).map(x=>String(x||"")):[]; while(nm.length<5) nm.push(""); state.cand={names:nm,result:(d.cand.result&&Array.isArray(d.cand.result.candidates))?d.cand.result:null,useConf:d.cand.useConf!==false}; }
     for(const id of Object.keys(d.topics||{})){
       if(!state.topics[id]) continue;
       const s=d.topics[id];
@@ -1022,21 +1030,18 @@ function renderReport(){
 /* ---------- Candidate comparison ---------- */
 const POLICY = TOPICS.filter(t=>!["T15","T16","T17","T18"].includes(t.id));
 const MAX_CAND = 5;
-const ALIGN = {
-  close:{label:"Close match",short:"Close",score:3},
-  partial:{label:"Partial match",short:"Partial",score:2},
-  little:{label:"Little overlap",short:"Little",score:1},
-  opposed:{label:"Opposed",short:"Opposed",score:0},
-  unknown:{label:"Not enough information",short:"No data",score:null}
-};
 let cmpStatus=[];
-const alignKey = v => { v=String(v||"").toLowerCase().trim(); return ALIGN[v]?v:"unknown"; };
-const COMPARE_RULES = "You compare one person's recorded views with research notes on several candidates. Use only the entries and notes provided and never add outside facts. Treat every candidate by the same standard and do not favor or criticize any candidate, party, or ideology. Do not recommend how to vote and do not predict outcomes. The person's entries cover many topics, but compare only the topic ids that appear in the research notes. For each candidate and each of those topic ids, give v for how closely the candidate's stated views match the person's take, and r for how closely the candidate's record of past actions matches the person's take. Each is one of close, partial, little, opposed, or unknown. close means the stances substantially agree. partial means they agree on some points or on direction but differ on others. little means they mostly differ without being directly contrary. opposed means they are largely contrary. Use unknown whenever the notes for that topic are empty or too thin, or when the person's take is too mixed to judge. Return only JSON with key candidates, a list in the same order the candidates were given. Each candidate is an object with keys v, r, summary, closest, furthest. v and r are objects keyed by topic id. summary is 2 short sentences describing the overall pattern of overlap and difference. closest is one short sentence naming the topics with the most agreement. furthest is one short sentence naming the topics with the least agreement. Do not use em dashes, colons, or semicolons in any value. Use plain language.";
+const LEGACY = {close:90,partial:60,little:30,opposed:5};
+const clampN = (x,lo,hi) => { if(x===null||x===undefined||x==="") return null; x=Number(x); return isFinite(x)?Math.min(hi,Math.max(lo,x)):null; };
+const band = s => s===null?"u":s>=80?"4":s>=60?"3":s>=40?"2":s>=20?"1":"0";
+const bandLabel = s => s===null?"No data":s>=80?"Very close":s>=60?"Fairly close":s>=40?"Mixed":s>=20?"Fairly far":"Far apart";
+const COMPARE_RULES = "You compare one person's recorded views with research notes on one candidate. Use only the entries and notes provided and never add outside facts. Treat every candidate by the same standard and do not favor or criticize any candidate, party, or ideology. Do not recommend how to vote and do not predict outcomes. Compare only the topic ids that appear in the research notes. For each of those topic ids give an object with keys v, ev, r, er, note. v is a whole number from 0 to 100 for how closely the candidate's stated views match the person's take on that topic. r is the same for the candidate's record of past actions. Use the full range and be precise, and do not round to the anchors. 100 means the positions are essentially identical in direction, degree, and priorities. 75 means they agree on direction and most specifics but differ in degree or emphasis. 50 means they agree on some parts and differ on others, or the match is truly mixed. 25 means they mostly differ though a few points overlap. 0 means they are directly opposed. ev and er are whole numbers from 0 to 3 for how well the notes document the candidate's stated views and past actions on that topic. 0 means nothing useful was found, 1 means thin, 2 means moderate, and 3 means strong and specific. When ev is 0 set v to null, and when er is 0 set r to null. Also set both to null when the person's take is too mixed to judge. note is one short sentence of at most 20 words that explains the scores by naming the main point of agreement or difference. Return only JSON with keys topics, summary, closest, furthest. topics is an object keyed by topic id. summary is 2 short sentences describing the overall pattern of overlap and difference. closest is one short sentence naming the topics with the most agreement. furthest is one short sentence naming the topics with the least agreement. Do not use em dashes, colons, or semicolons in any value. Use plain language.";
 function parseJsonObj(txt,msg){
   const a=txt.indexOf("{"), b=txt.lastIndexOf("}");
   if(a<0||b<a) throw new Error(msg);
   try{ return JSON.parse(txt.slice(a,b+1)); }catch(e){ throw new Error(msg); }
 }
+const passcodeErr = e => e&&(e.code==="passcode"||/^Enter your passcode/.test(e.message||""));
 async function researchOne(name){
   try{
     const d=await api("/api/research",{method:"POST",body:JSON.stringify({name,topics:POLICY.map(t=>({id:t.id,name:t.name,scope:t.scope}))})});
@@ -1053,93 +1058,132 @@ async function researchOne(name){
 function researchBlock(r){
   return r.name+(r.office?" ("+r.office+")":"")+"\n"+POLICY.map(t=>{ const x=r.topics[t.id]||{}; return t.id+" "+t.name+"\nViews "+(x.views||"nothing found")+"\nRecord "+(x.record||"nothing found"); }).join("\n");
 }
+async function compareOne(r){
+  try{
+    const prompt=COMPARE_RULES+"\n\nThe person's entries\n\n"+compileEntries()+"\n\nResearch notes on the candidate\n\n"+researchBlock(r)+"\n\nReturn only the JSON object.";
+    const o=parseJsonObj(await ask(prompt,4000),"The comparison for "+r.name+" came back in an unexpected form.");
+    const t={}; const src=(o.topics&&typeof o.topics==="object")?o.topics:{};
+    for(const tp of POLICY){ const x=src[tp.id]||{};
+      let ev=clampN(x.ev,0,3), er=clampN(x.er,0,3), v=clampN(x.v,0,100), rr=clampN(x.r,0,100);
+      if(ev===null) ev=v===null?0:2; if(er===null) er=rr===null?0:2;
+      if(ev===0||v===null){ v=null; ev=0; } if(er===0||rr===null){ rr=null; er=0; }
+      t[tp.id]={v:v===null?null:Math.round(v),ev:Math.round(ev),r:rr===null?null:Math.round(rr),er:Math.round(er),note:String(x.note||"").trim()}; }
+    return {name:r.name,office:r.office,ambiguous:r.ambiguous,note:r.note,summary:String(o.summary||"").trim(),closest:String(o.closest||"").trim(),furthest:String(o.furthest||"").trim(),t,research:r.topics,sources:r.sources};
+  }catch(e){
+    if(passcodeErr(e)) throw e;
+    return {failed:true,name:r.name,error:(e&&e.message)||"The comparison failed."};
+  }
+}
 function makeComparison(){
   const names=[]; for(const n of state.cand.names){ const v=n.trim(); if(v&&!names.some(x=>x.toLowerCase()===v.toLowerCase())) names.push(v); }
   if(!names.length){ errMsg="Enter at least one candidate."; render(); return; }
   return run(async()=>{
     cmpStatus=names.map(n=>({name:n,state:"Waiting"})); render();
     const results=new Array(names.length), queue=names.map((n,i)=>i);
-    const worker=async()=>{ while(queue.length){ const i=queue.shift(); cmpStatus[i].state="Researching"; render(); results[i]=await researchOne(names[i]); cmpStatus[i].state=results[i].failed?"Could not research":"Research done"; render(); } };
+    const worker=async()=>{ while(queue.length){ const i=queue.shift();
+      cmpStatus[i].state="Researching"; render();
+      const r=await researchOne(names[i]);
+      if(r.failed){ results[i]=r; cmpStatus[i].state="Could not research"; render(); continue; }
+      cmpStatus[i].state="Comparing with your answers"; render();
+      results[i]=await compareOne(r);
+      cmpStatus[i].state=results[i].failed?"Could not compare":"Done"; render(); } };
     await Promise.all([worker(),worker()]);
     const ok=results.filter(r=>!r.failed), failed=results.filter(r=>r.failed);
-    if(!ok.length) throw new Error("Research did not work for any candidate. "+(failed[0]&&failed[0].error||""));
-    cmpStatus.push({name:"Comparing with your answers",state:"Working"}); render();
-    const prompt=COMPARE_RULES+"\n\nThe person's entries\n\n"+compileEntries()+"\n\nResearch notes, candidates in order\n\n"+ok.map((r,i)=>"Candidate "+(i+1)+"\n"+researchBlock(r)).join("\n\n")+"\n\nReturn only the JSON object.";
-    const txt=await ask(prompt,7000);
-    const o=parseJsonObj(txt,"The comparison came back in an unexpected form. Try again.");
-    const list=Array.isArray(o.candidates)?o.candidates:[];
-    const norm=m=>{ const out={}; for(const t of POLICY) out[t.id]=alignKey(m&&m[t.id]); return out; };
-    state.cand.result={
-      when:new Date().toISOString().slice(0,10),
-      candidates:ok.map((r,i)=>{ const m=list[i]||{}; return {name:r.name,office:r.office,ambiguous:r.ambiguous,note:r.note,summary:String(m.summary||"").trim(),closest:String(m.closest||"").trim(),furthest:String(m.furthest||"").trim(),v:norm(m.v),r:norm(m.r),research:r.topics,sources:r.sources}; }),
-      failed:failed.map(f=>({name:f.name,error:f.error}))
-    };
+    if(!ok.length) throw new Error("The comparison did not work for any candidate. "+(failed[0]&&failed[0].error||""));
+    state.cand.result={when:new Date().toISOString().slice(0,10),candidates:ok,failed:failed.map(f=>({name:f.name,error:f.error}))};
     cmpStatus=[];
   });
 }
-const avgOf = (c,key) => { const v=POLICY.map(t=>ALIGN[c[key][t.id]].score).filter(x=>x!==null); return {avg:v.length?v.reduce((a,b)=>a+b,0)/v.length:null,n:v.length}; };
-const labelOfAvg = a => a===null?"unknown":a>=2.5?"close":a>=1.5?"partial":a>=0.5?"little":"opposed";
-function overallOf(c){ const p=[avgOf(c,"v").avg,avgOf(c,"r").avg].filter(x=>x!==null); return p.length?p.reduce((a,b)=>a+b,0)/p.length:null; }
-const pctOf = a => a===null?null:Math.round(a/3*100);
-const pctText = a => a===null?"No data":pctOf(a)+"%";
-function metric(title,a){
-  const lab=labelOfAvg(a);
-  return el("div",{class:"metric"},el("div",{class:"mtitle",text:title}),
-    el("div",{class:"mline"},el("span",{class:"mpct",text:pctText(a)}),el("span",{class:"chip a-"+lab,text:ALIGN[lab].label})),
-    el("div",{class:"mbar"},el("i",{style:"width:"+(a===null?0:pctOf(a))+"%"})));
+/* Scores. Every topic has a views score and a record score from 0 to 100, plus an evidence rating from 0 to 3. */
+function topicsOf(c){
+  if(c.t) return c.t;
+  c.t={};
+  for(const tp of POLICY){ const v=LEGACY[c.v&&c.v[tp.id]], r=LEGACY[c.r&&c.r[tp.id]];
+    c.t[tp.id]={v:v===undefined?null:v,ev:v===undefined?0:2,r:r===undefined?null:r,er:r===undefined?0:2,note:""}; }
+  return c.t;
 }
-function topicsKnown(c){ return POLICY.filter(t=>c.v[t.id]!=="unknown"||c.r[t.id]!=="unknown").length; }
-function rankedCands(){ const r=state.cand.result; return r?r.candidates.map((c,i)=>({c,i,o:overallOf(c)})).sort((a,b)=>(b.o===null?-1:b.o)-(a.o===null?-1:a.o)||a.i-b.i):[]; }
-function chip(prefix,key){ return el("span",{class:"chip a-"+key,text:prefix+" "+ALIGN[key].short}); }
+function scoresOf(c){
+  const t=topicsOf(c), conf=state.cand.useConf;
+  let sv=0,wv=0,sr=0,wr=0,ev=0,er=0,known=0;
+  for(const tp of POLICY){
+    const x=t[tp.id]||{}, f=state.topics[tp.id].final, m=conf?(Number(f&&f.confidence)||3):1;
+    if(x.v!==null&&x.ev>0){ sv+=x.v*x.ev*m; wv+=x.ev*m; ev+=x.ev; }
+    if(x.r!==null&&x.er>0){ sr+=x.r*x.er*m; wr+=x.er*m; er+=x.er; }
+    if((x.v!==null&&x.ev>0)||(x.r!==null&&x.er>0)) known++;
+  }
+  const share=(ev+er)/(2*3*POLICY.length);
+  return {views:wv?sv/wv:null, record:wr?sr/wr:null, overall:(wv+wr)?(sv+sr)/(wv+wr):null, known, evidence:share>=0.55?"Strong":share>=0.35?"Moderate":"Limited"};
+}
+const pct = s => s===null?"No data":Math.round(s)+"%";
+function rankedCands(){ const r=state.cand.result; return r?r.candidates.map((c,i)=>({c,i,s:scoresOf(c)})).sort((a,b)=>(b.s.overall===null?-1:b.s.overall)-(a.s.overall===null?-1:a.s.overall)||a.i-b.i):[]; }
+function chip(text,sc){ return el("span",{class:"chip b"+band(sc),text}); }
+function metric(title,sc){
+  return el("div",{class:"metric"},el("div",{class:"mtitle",text:title}),
+    el("div",{class:"mline"},el("span",{class:"mpct",text:pct(sc)}),chip(bandLabel(sc),sc)),
+    el("div",{class:"mbar"},el("i",{style:"width:"+(sc===null?0:Math.round(sc))+"%"})));
+}
+function cell(label,sc,note){
+  const st=sc===null?"":"background:color-mix(in srgb,var(--accent) "+Math.round(sc*0.55)+"%,var(--panel));";
+  return el("div",{class:"cell"+(sc===null?" none":""),style:st,title:note||""},el("span",{class:"cl",text:label}),el("b",{text:sc===null?"No data":String(Math.round(sc))}));
+}
 function candLink(s){ return el("li",{},el("a",{href:s.url,target:"_blank",rel:"noopener noreferrer",text:s.title})); }
 function compareResults(){
   const r=state.cand.result, rk=rankedCands(), out=[];
   const rank=el("div",{class:"card wide"},el("h3",{text:"Alignment with your worldview"}),
-    el("p",{class:"why",text:"Candidates are ordered from highest to lowest overall alignment. This is not a voting recommendation."}));
+    el("p",{class:"why",text:"Candidates are ordered from highest to lowest overall alignment. Differences of a few points are not meaningful. This is not a voting recommendation."}));
+  const cb=el("input",{type:"checkbox",id:"useConf"}); cb.checked=!!state.cand.useConf;
+  cb.addEventListener("change",()=>{ state.cand.useConf=cb.checked; scheduleSave(); render(); });
+  rank.append(el("label",{class:"opt noprint",for:"useConf"},cb," Count topics I am more sure about more heavily"));
   rk.forEach((x,n)=>{
-    const o=x.o, lab=labelOfAvg(o), vv=avgOf(x.c,"v"), rr=avgOf(x.c,"r");
+    const s=x.s;
     rank.append(el("div",{class:"rcard"},
       el("div",{class:"rtop"},
         el("span",{class:"rnum",text:String(n+1)}),
         el("div",{class:"rname"},el("b",{text:x.c.name}),el("div",{class:"why",text:x.c.office||""})),
-        el("div",{class:"rscore"},el("span",{class:"rpct",text:pctText(o)}),el("span",{class:"chip a-"+lab,text:ALIGN[lab].label}))),
-      el("div",{class:"rbar big"},el("i",{style:"width:"+(o===null?0:pctOf(o))+"%"})),
-      el("div",{class:"metrics"},metric("Stated views",vv.avg),metric("Past record",rr.avg)),
-      el("div",{class:"why",text:"Based on "+topicsKnown(x.c)+" of "+POLICY.length+" topics with enough information"})));
+        el("div",{class:"rscore"},el("span",{class:"rpct",text:pct(s.overall)}),chip(bandLabel(s.overall),s.overall))),
+      el("div",{class:"rbar big"},el("i",{style:"width:"+(s.overall===null?0:Math.round(s.overall))+"%"})),
+      el("div",{class:"metrics"},metric("Stated views",s.views),metric("Past record",s.record)),
+      el("div",{class:"why",text:"Evidence behind this score is "+s.evidence.toLowerCase()+", based on "+s.known+" of "+POLICY.length+" topics"})));
   });
-  rank.append(el("p",{class:"why",text:"How scores work. Each topic counts as 100 for a close match, 67 for a partial match, 33 for little overlap, and 0 for opposed. Topics without enough information are left out. A score is the average of the topics that count, and the overall score averages stated views and past record."}));
+  rank.append(el("p",{class:"why",text:"How scores work. For each topic Claude scores from 0 to 100 how closely the candidate's stated views, and separately their past record, match your answer. 100 means nearly identical positions, 50 means mixed, and 0 means directly opposed. Claude also rates how well each topic was documented, from thin to strong. A score averages the topics with documentation, giving more weight to well documented topics and, when the box above is checked, to topics where you said you were more sure. Topics with no documentation are left out, not counted against anyone. Scores are Claude's judgment from web sources."}));
   out.push(rank);
   const tbl=el("table",{class:"mx"});
-  tbl.append(el("thead",{},el("tr",{},el("th",{text:"Topic"}),...rk.map(x=>el("th",{},x.c.name,el("div",{class:"hpct",text:pctText(x.o)+" overall"}))))));
+  tbl.append(el("thead",{},el("tr",{},el("th",{text:"Topic"}),...rk.map(x=>el("th",{},x.c.name,el("div",{class:"hpct",text:pct(x.s.overall)+" overall"}))))));
   const tb=el("tbody");
-  for(const t of POLICY) tb.append(el("tr",{},el("th",{scope:"row",text:t.name}),...rk.map(x=>el("td",{},chip("Views",x.c.v[t.id]),chip("Record",x.c.r[t.id])))));
+  for(const tp of POLICY) tb.append(el("tr",{},el("th",{scope:"row",text:tp.name}),...rk.map(x=>{ const t=topicsOf(x.c)[tp.id]||{}; return el("td",{},cell("Views",t.v,t.note),cell("Record",t.r,t.note)); })));
   tbl.append(tb);
   out.push(el("div",{class:"card wide"},el("h3",{text:"Topic by topic"}),
-    el("p",{class:"why",text:"Views compares what each candidate has said. Record compares what they have done, such as votes, bills, and executive actions."}),
+    el("p",{class:"why",text:"Scores run from 0 to 100, and darker means closer. Views compares what each candidate has said. Record compares what they have done, such as votes, bills, and executive actions. Hover over a score for Claude's reason."}),
     el("div",{class:"mxwrap"},tbl)));
   for(const x of rk){
-    const c=x.c, det=el("details",{class:"notes"},el("summary",{text:"Research notes and sources"}));
-    for(const t of POLICY){ const n=c.research[t.id]||{}; if(!n.views&&!n.record) continue;
-      det.append(el("p",{class:"final-take"},el("b",{text:t.name+". "}),n.views?el("span",{},el("em",{text:"Views "}),n.views+" "):null,n.record?el("span",{},el("em",{text:"Record "}),n.record):null)); }
-    if(c.sources.length) det.append(el("p",{class:"why",text:"Sources found"}),el("ul",{class:"srcs"},...c.sources.map(candLink)));
-    out.push(el("div",{class:"card wide"},el("h3",{text:c.name+" · "+pctText(x.o)+" overall"}),c.office?el("p",{class:"why",text:c.office}):null,
+    const c=x.c, det=el("details",{class:"notes"},el("summary",{text:"Topic notes and sources"}));
+    const t=topicsOf(c);
+    for(const tp of POLICY){ const q=t[tp.id]||{}, n=(c.research&&c.research[tp.id])||{}; if(q.v===null&&q.r===null&&!n.views&&!n.record) continue;
+      det.append(el("p",{class:"final-take"},el("b",{text:tp.name+". "}),
+        el("span",{class:"why",text:"Views "+(q.v===null?"no data":q.v)+", record "+(q.r===null?"no data":q.r)+". "}),
+        q.note?el("span",{text:q.note+" "}):null,
+        n.views?el("span",{class:"why",text:"Said. "+n.views+" "}):null,
+        n.record?el("span",{class:"why",text:"Did. "+n.record}):null)); }
+    if(c.sources&&c.sources.length) det.append(el("p",{class:"why",text:"Sources found"}),el("ul",{class:"srcs"},...c.sources.map(candLink)));
+    out.push(el("div",{class:"card wide"},el("h3",{text:c.name+" · "+pct(x.s.overall)+" overall"}),c.office?el("p",{class:"why",text:c.office}):null,
       c.note?el("p",{class:"why",text:c.note}):null,
       c.ambiguous?el("p",{class:"why",text:"Several people share this name. Check that this is the person you meant."}):null,
       c.summary?el("p",{class:"final-take",text:c.summary}):null,
       c.closest?el("p",{class:"final-take"},el("b",{text:"Most in common. "}),c.closest):null,
       c.furthest?el("p",{class:"final-take"},el("b",{text:"Least in common. "}),c.furthest):null,det));
   }
-  if(r.failed&&r.failed.length) out.push(el("div",{class:"card wide"},el("h3",{text:"Not researched"}),...r.failed.map(f=>el("p",{class:"final-take"},el("b",{text:f.name+". "}),f.error||"Research failed."))));
-  out.push(el("p",{class:"note",text:"Researched on "+r.when+" with web search. Sources can be incomplete or out of date, and a label summarizes a judgment, not a measurement. Check each candidate's official site and voting record before relying on this."}));
+  if(r.failed&&r.failed.length) out.push(el("div",{class:"card wide"},el("h3",{text:"Not compared"}),...r.failed.map(f=>el("p",{class:"final-take"},el("b",{text:f.name+". "}),f.error||"Research failed."))));
+  out.push(el("p",{class:"note",text:"Researched on "+r.when+" with web search. Sources can be incomplete or out of date. Check each candidate's official site and voting record before relying on this."}));
   return out;
 }
 function comparisonText(){
   const r=state.cand.result; if(!r) return "";
-  const L=["Candidate comparison","Researched on "+r.when+". Not a voting recommendation.",""];
+  const rk=rankedCands();
+  const L=["Candidate comparison","Researched on "+r.when+". Not a voting recommendation. Differences of a few points are not meaningful.",""];
   L.push("Alignment with your worldview");
-  rankedCands().forEach((x,n)=>{ const c=x.c; L.push((n+1)+". "+c.name+(c.office?" ("+c.office+")":"")+". Overall "+pctText(x.o)+", "+ALIGN[labelOfAvg(x.o)].label+". Stated views "+pctText(avgOf(c,"v").avg)+", "+ALIGN[labelOfAvg(avgOf(c,"v").avg)].label+". Past record "+pctText(avgOf(c,"r").avg)+", "+ALIGN[labelOfAvg(avgOf(c,"r").avg)].label+"."); if(c.summary) L.push("   "+c.summary); });
-  L.push(""); L.push("Topic by topic");
-  for(const t of POLICY){ L.push(t.name); for(const x of rankedCands()) L.push("- "+x.c.name+". Views "+ALIGN[x.c.v[t.id]].label+". Record "+ALIGN[x.c.r[t.id]].label+"."); }
+  rk.forEach((x,n)=>{ const c=x.c,s=x.s; L.push((n+1)+". "+c.name+(c.office?" ("+c.office+")":"")+". Overall "+pct(s.overall)+", "+bandLabel(s.overall)+". Stated views "+pct(s.views)+". Past record "+pct(s.record)+". Evidence "+s.evidence.toLowerCase()+", "+s.known+" of "+POLICY.length+" topics."); if(c.summary) L.push("   "+c.summary); });
+  L.push(""); L.push("Topic by topic, views and record scores from 0 to 100");
+  for(const tp of POLICY){ L.push(tp.name); for(const x of rk){ const t=topicsOf(x.c)[tp.id]||{}; L.push("- "+x.c.name+". Views "+(t.v===null?"no data":t.v)+". Record "+(t.r===null?"no data":t.r)+"."); } }
   return L.join("\n");
 }
 function lockedNotice(what){
@@ -1267,7 +1311,7 @@ function loadDataFile(file){
     if(hasProgress()&&!window.confirm("Loading this file will replace the answers currently saved in this browser. Continue?")) return;
     stopSpeech(); convo=false; if(dict&&dictOn) dict.stop().catch(()=>{});
     for(const t of ITEMS){ state.topics[t.id]={messages:[],draft:null,final:null,editing:false}; }
-    state.report=null; state.cand={names:["","","","",""],result:null}; state.current="YR"; active.clear(); errMsg=""; cmpStatus=[];
+    state.report=null; state.cand={names:["","","","",""],result:null,useConf:true}; state.current="YR"; active.clear(); errMsg=""; cmpStatus=[];
     mergeSaved(JSON.stringify(d.state));
     scheduleSave(); render();
     msg.textContent="Loaded. "+ITEMS.filter(t=>state.topics[t.id].final).length+" of "+ITEMS.length+" areas are done.";
@@ -1282,7 +1326,7 @@ $("#btnClear").addEventListener("click",()=>{
   stopSpeech(); convo=false; if(dict&&dictOn) dict.stop().catch(()=>{});
   try{ localStorage.removeItem(LS_KEY); }catch(e){}
   for(const t of ITEMS){ state.topics[t.id]={messages:[],draft:null,final:null,editing:false}; }
-  state.report=null; state.cand={names:["","","","",""],result:null}; cmpStatus=[]; state.current="YR"; active.clear(); render();
+  state.report=null; state.cand={names:["","","","",""],result:null,useConf:true}; cmpStatus=[]; state.current="YR"; active.clear(); render();
 });
 $("#btnCmp").addEventListener("click",()=>setCurrent("CMP"));
 $("#btnData").addEventListener("click",()=>{ $("#dataMsg").textContent=""; $("#dataDlg").showModal(); });
