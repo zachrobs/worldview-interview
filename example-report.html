@@ -41,6 +41,14 @@ h1{font-family:var(--font-display);font-size:32px;line-height:1.15;margin:4px 0 
 .btn{font:inherit;font-weight:500;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.phead{display:flex;justify-content:space-between;gap:10px;margin:14px 0 4px;font-size:13px;color:var(--muted)}
+.phead b{color:var(--ink);font-size:14px}
+.crow{display:grid;grid-template-columns:minmax(120px,1.6fr) 2fr 52px;gap:10px;align-items:center;margin:3px 0;font-size:13px}
+.ctrack{background:var(--line);border-radius:6px;height:10px;overflow:hidden}
+.ctrack i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.cval{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.who{display:flex;gap:12px;align-items:center;margin:8px 0 4px}
+.avatar{width:46px;height:46px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:600;font-size:17px;flex:none}
 @media print{.row,.sample .noprint{display:none!important}body{background:#fff;color:#000}.card{break-inside:avoid}}
 </style>
 </head>
@@ -50,31 +58,61 @@ h1{font-family:var(--font-display);font-size:32px;line-height:1.15;margin:4px 0 
 
   <div class="crumb">RPT &nbsp;·&nbsp; 2026</div>
   <h1>Your report</h1>
-  <p class="lede">Across the year context and 18 topics, you came across as pragmatic and wary of sweeping answers. You tend to trust evidence and local experience over broad rules, and you were most confident where you had direct experience. You were least sure about questions that depend on how new technology will play out.</p>
+  <p class="lede">You came across as pragmatic and wary of sweeping answers. You trust evidence and local experience over broad rules, and you were most confident where you had direct experience.</p>
+
+  <div class="card">
+    <h2>Your confidence by topic</h2>
+    <p class="why">Bars show how sure you said you were. 1 means I don't know what I'm talking about. 5 means I could write a textbook.</p>
+    <div class="phead"><b>Political Economy &amp; Material Life</b><span>average 3.2</span></div>
+    <div class="crow"><span class="cname">Taxation, Wealth &amp; Distributive Justice</span><span class="ctrack"><i style="width:60%"></i></span><span class="cval">3 of 5</span></div>
+    <div class="crow"><span class="cname">Markets, Labor &amp; Corporate Power</span><span class="ctrack"><i style="width:40%"></i></span><span class="cval">2 of 5</span></div>
+    <div class="crow"><span class="cname">Social Safety Net, Healthcare &amp; Housing</span><span class="ctrack"><i style="width:80%"></i></span><span class="cval">4 of 5</span></div>
+    <div class="crow"><span class="cname">Democracy, Institutions &amp; Rule of Law</span><span class="ctrack"><i style="width:80%"></i></span><span class="cval">4 of 5</span></div>
+    <div class="phead"><b>Rights, Identity &amp; Social Order</b><span>average 2.5</span></div>
+    <div class="crow"><span class="cname">Civil Liberties, Speech &amp; Religion</span><span class="ctrack"><i style="width:60%"></i></span><span class="cval">3 of 5</span></div>
+    <div class="crow"><span class="cname">Equality, Identity &amp; Social Rights</span><span class="ctrack"><i style="width:60%"></i></span><span class="cval">3 of 5</span></div>
+    <div class="crow"><span class="cname">Criminal Justice, Punishment &amp; Policing</span><span class="ctrack"><i style="width:40%"></i></span><span class="cval">2 of 5</span></div>
+    <div class="crow"><span class="cname">Borders, Immigration &amp; National Identity</span><span class="ctrack"><i style="width:40%"></i></span><span class="cval">2 of 5</span></div>
+    <div class="phead"><b>Technology, Environment &amp; the World</b><span>average 3.2</span></div>
+    <div class="crow"><span class="cname">AI, Surveillance &amp; Emerging Technology</span><span class="ctrack"><i style="width:40%"></i></span><span class="cval">2 of 5</span></div>
+    <div class="crow"><span class="cname">Climate, Energy &amp; Environmental Ethics</span><span class="ctrack"><i style="width:60%"></i></span><span class="cval">3 of 5</span></div>
+    <div class="crow"><span class="cname">Bioethics, Health &amp; Human Enhancement</span><span class="ctrack"><i style="width:60%"></i></span><span class="cval">3 of 5</span></div>
+    <div class="crow"><span class="cname">Information, Media &amp; Public Epistemology</span><span class="ctrack"><i style="width:80%"></i></span><span class="cval">4 of 5</span></div>
+    <div class="crow"><span class="cname">Foreign Policy, War &amp; Global Order</span><span class="ctrack"><i style="width:40%"></i></span><span class="cval">2 of 5</span></div>
+    <div class="crow"><span class="cname">Education, Merit &amp; Human Flourishing</span><span class="ctrack"><i style="width:100%"></i></span><span class="cval">5 of 5</span></div>
+    <div class="phead"><b>Mind, Meaning &amp; Morality</b><span>average 3.2</span></div>
+    <div class="crow"><span class="cname">Moral Foundations &amp; Ethics</span><span class="ctrack"><i style="width:80%"></i></span><span class="cval">4 of 5</span></div>
+    <div class="crow"><span class="cname">Knowledge, Truth &amp; Rationality</span><span class="ctrack"><i style="width:80%"></i></span><span class="cval">4 of 5</span></div>
+    <div class="crow"><span class="cname">Mind, Free Will &amp; Consciousness</span><span class="ctrack"><i style="width:40%"></i></span><span class="cval">2 of 5</span></div>
+    <div class="crow"><span class="cname">Meaning, Religion &amp; Purpose</span><span class="ctrack"><i style="width:60%"></i></span><span class="cval">3 of 5</span></div>
+  </div>
 
   <div class="card">
     <h2>Your strongest views</h2>
-    <p><b>Education, Merit &amp; Human Flourishing. </b>You rated this one at 5 out of 5. You believe schools should spend far more effort on teaching people how to learn and judge sources, and less on memorizing facts that are easy to look up.</p>
-    <p><b>Democracy, Institutions &amp; Rule of Law. </b>You believe institutions earn trust through consistent, boring reliability. You see losing that trust as slow to repair, and you think most reforms should be tested at a small scale first.</p>
-    <p><b>Social Safety Net, Healthcare &amp; Housing. </b>You believe a basic floor of healthcare and housing is a shared responsibility. You are open to many ways of delivering it and judge them by results.</p>
-    <p><b>Moral Foundations &amp; Ethics. </b>You hold that honesty and fairness matter in nearly every setting. You admit you struggle to rank them when they conflict.</p>
+    <p><b>Education, Merit &amp; Human Flourishing. </b>Schools should teach people how to learn and judge sources more than how to memorize facts.</p>
+    <p><b>Democracy, Institutions &amp; Rule of Law. </b>Institutions earn trust through steady reliability, and reforms should be tested small first.</p>
+    <p><b>Social Safety Net, Healthcare &amp; Housing. </b>A basic floor of healthcare and housing is a shared responsibility, judged by results.</p>
   </div>
 
   <div class="card">
     <h2>Biggest shifts in your thinking</h2>
-    <p><b>AI, Surveillance &amp; Emerging Technology. </b>You moved from mostly hopeful to more cautious this year, mainly after seeing a tool at your workplace behave in ways nobody expected.</p>
-    <p><b>Information, Media &amp; Public Epistemology. </b>You now think the bigger problem is how people feel about news in general, more than any single false story.</p>
-    <p><b>Climate, Energy &amp; Environmental Ethics. </b>You became more open to a mix of energy sources after a long conversation with a friend who works in the field.</p>
+    <p><b>AI, Surveillance &amp; Emerging Technology. </b>You moved from mostly hopeful to more cautious after a tool at work behaved in unexpected ways.</p>
+    <p><b>Information, Media &amp; Public Epistemology. </b>You now see general distrust of news as a bigger problem than any single false story.</p>
   </div>
 
   <div class="card">
     <h2>Things to follow</h2>
-    <p><b>AI, Surveillance &amp; Emerging Technology. </b>Watch for published studies on how workplace AI tools perform in real use. <span class="why">You said your view moved because of one surprising case, so more evidence would show whether it was typical.</span></p>
-    <p><b>Education, Merit &amp; Human Flourishing. </b>Look for results from schools that teach source evaluation as a core subject. <span class="why">This is your most confident view, and your open question was whether it works at scale.</span></p>
-    <p><b>Democracy, Institutions &amp; Rule of Law. </b>Follow small local experiments in how public bodies run elections or hearings. <span class="why">You prefer testing reforms on a small scale first.</span></p>
-    <p><b>Social Safety Net, Healthcare &amp; Housing. </b>Compare how different regions deliver housing support and what happens to costs. <span class="why">You care about results more than the method.</span></p>
-    <p><b>Climate, Energy &amp; Environmental Ethics. </b>Track cost and reliability data for different energy sources over the next year. <span class="why">Your view shifted on a friend's argument, and data would test it.</span></p>
-    <p><b>Moral Foundations &amp; Ethics. </b>Read about real cases where honesty and fairness conflict, and note which one you favor. <span class="why">You said you have no clear way to rank them.</span></p>
+    <p><b>AI, Surveillance &amp; Emerging Technology. </b>Studies of workplace AI tools in real use. <span class="why">One surprising case moved your view, so more evidence would show if it was typical.</span></p>
+    <p><b>Education, Merit &amp; Human Flourishing. </b>Results from schools that teach source evaluation. <span class="why">Your open question was whether it works at scale.</span></p>
+    <p><b>Democracy, Institutions &amp; Rule of Law. </b>Small local experiments in running elections or hearings. <span class="why">You prefer testing reforms on a small scale.</span></p>
+  </div>
+
+  <div class="card">
+    <h2>Closest match among elected officials</h2>
+    <div class="who"><span class="avatar" aria-hidden="true">AB</span><div><b>Name of one elected official</b><div class="why">Their office appears here</div></div></div>
+    <p><b>Where you line up. </b>One sentence on the topics where your policy views overlap with theirs.</p>
+    <p><b>Where you differ. </b>One sentence on the topics where you likely differ.</p>
+    <p class="why">Your real report names one real person, based only on topics where you took a clear policy stand. It comes from Claude's general knowledge, which may be out of date, so check that this person is still in office. It compares policy views only and is not a voting recommendation. The person in this sample is a placeholder.</p>
   </div>
 
   <div class="row">
