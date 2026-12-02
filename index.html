@@ -112,6 +112,13 @@ dialog p{margin:6px 0}
 .vstatus .dot{width:12px;height:12px;border-radius:50%;background:var(--muted);flex:none}
 .vstatus.live .dot{background:var(--accent);box-shadow:0 0 0 6px var(--accent-soft)}
 a.btn{color:var(--ink);text-decoration:none;display:inline-block;font-size:14px;line-height:1.4}
+.scale{margin:12px 0 2px}
+.stitle{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}
+.stitle span{color:var(--muted);font-size:13px}
+.strack{position:relative;height:12px;border-radius:6px;background:var(--line)}
+.srange{position:absolute;top:0;height:100%;background:var(--accent-soft);border:1px solid var(--accent);border-radius:6px;box-sizing:border-box}
+.sdot{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--accent);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--accent)}
+.sends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
 .phead{display:flex;justify-content:space-between;gap:10px;margin:14px 0 4px;font-size:13px;color:var(--muted)}
 .phead b{color:var(--ink);font-size:14px}
 .crow{display:grid;grid-template-columns:minmax(120px,1.6fr) 2fr 52px;gap:10px;align-items:center;margin:3px 0;font-size:13px}
@@ -788,7 +795,34 @@ async function initTts(){
 }
 
 /* ---------- Report ---------- */
-const REPORT_RULES = "You write a short personal report for one person from the entries they recorded in an annual tracker. Keep it brief. Use only what is in the entries. Never invent opinions, events, or facts, and never state current events or specific statistics. Stay neutral and do not endorse or criticize any view. Return only JSON with keys overview, strongest, shifts, follow, match. overview is exactly 2 plain sentences describing the overall picture of their views. strongest is a list of up to 3 objects with keys topic and summary, for the views they hold most strongly, judged by how forcefully they state them and how confident they say they are, each summary one short sentence. shifts is a list of up to 3 objects with keys topic and summary, for the biggest changes in perspective they described, each summary one short sentence. If they described none, return an empty list. follow is a list of 3 to 5 objects with keys topic, item, and why. item is one short phrase naming a kind of development, debate, or body of evidence to keep an eye on, chosen from their takes, concerns, and open questions. why is one short sentence linking it to what they said. match is an object with keys name, role, overlap, differ. It names one real elected official whose publicly known policy positions overlap most with the positions in the entries. Judge only from topics where the entries state a clear stand on a policy question, and ignore topics about personal philosophy, such as meaning, mind, or knowledge. Treat every party and ideology the same way and do not favor any. If the entries do not indicate a country, use the United States. Pick someone you are confident is a current officeholder and well known enough that their positions are widely documented. name is the person's name with no title. role is their office. overlap is one sentence naming the topics where they line up. differ is one sentence naming topics where they likely differ. Do not claim exact votes or quotes. If the entries show too few clear policy positions, or the views are too mixed for a fair match, set name to an empty string and put one sentence in overlap explaining why. Do not recommend how to vote. Do not use em dashes, colons, or semicolons in any value. Use plain language.";
+const SCALES = [
+ {
+  "group": "Political and economic",
+  "id": "economic",
+  "title": "Role of government in the economy",
+  "left": "Larger government role",
+  "right": "Smaller government role",
+  "topics": "taxation, markets, safety net, housing"
+ },
+ {
+  "group": "Social and cultural",
+  "id": "social",
+  "title": "Social change",
+  "left": "Progressive",
+  "right": "Traditional",
+  "topics": "equality, identity, civil liberties, bioethics"
+ },
+ {
+  "group": "Moral and worldview",
+  "id": "truth",
+  "title": "Source of truth",
+  "left": "Data and expert consensus",
+  "right": "Personal experience and common sense",
+  "topics": "knowledge and truth, media, institutions, moral foundations"
+ }
+];
+const SPEC_RULES = " spectrum places the person on several scales using only the positions they stated. It is an object with one key for each of these ids, and each value is an object with keys pos, spread, and basis. pos is a whole number from 0 to 100 and 50 is the middle. spread is a whole number from 5 to 40 giving how uncertain the placement is, larger when their views are mixed or few related topics were covered. basis is one short sentence naming the topics that drove the placement. The scales are "+SCALES.map(s=>s.id+" ("+s.title+") where 0 means "+s.left+" and 100 means "+s.right+", based mostly on "+s.topics).join("; ")+". Do not guess from topics they did not address. If there is too little to place them on a scale, use pos 50, spread 40, and say so in basis. Do not call any placement good or bad and treat both ends of every scale the same way.";
+const REPORT_RULES = "You write a short personal report for one person from the entries they recorded in an annual tracker. Keep it brief. Use only what is in the entries. Never invent opinions, events, or facts, and never state current events or specific statistics. Stay neutral and do not endorse or criticize any view. Return only JSON with keys overview, spectrum, strongest, shifts, follow, match. overview is exactly 2 plain sentences describing the overall picture of their views."+SPEC_RULES+" strongest is a list of up to 3 objects with keys topic and summary, for the views they hold most strongly, judged by how forcefully they state them and how confident they say they are, each summary one short sentence. shifts is a list of up to 3 objects with keys topic and summary, for the biggest changes in perspective they described, each summary one short sentence. If they described none, return an empty list. follow is a list of 3 to 5 objects with keys topic, item, and why. item is one short phrase naming a kind of development, debate, or body of evidence to keep an eye on, chosen from their takes, concerns, and open questions. why is one short sentence linking it to what they said. match is an object with keys name, role, overlap, differ. It names one real elected official whose publicly known policy positions overlap most with the positions in the entries. Judge only from topics where the entries state a clear stand on a policy question, and ignore topics about personal philosophy, such as meaning, mind, or knowledge. Treat every party and ideology the same way and do not favor any. If the entries do not indicate a country, use the United States. Pick someone you are confident is a current officeholder and well known enough that their positions are widely documented. name is the person's name with no title. role is their office. overlap is one sentence naming the topics where they line up. differ is one sentence naming topics where they likely differ. Do not claim exact votes or quotes. If the entries show too few clear policy positions, or the views are too mixed for a fair match, set name to an empty string and put one sentence in overlap explaining why. Do not recommend how to vote. Do not use em dashes, colons, or semicolons in any value. Use plain language.";
 function compileEntries(){
   const parts=[]; const y=state.topics.YR.final; if(y) parts.push("Year context\n"+y.note);
   for(const t of TOPICS){ const f=state.topics[t.id].final; if(!f) continue;
@@ -803,12 +837,19 @@ function makeReport(){
     const o=JSON.parse(txt.slice(a,b+1));
     const list=(v,keys)=>(Array.isArray(v)?v:[]).map(x=>{ const r={}; for(const k of keys) r[k]=String(x&&x[k]||"").trim(); return r; }).filter(r=>r[keys[0]]||r[keys[keys.length-1]]);
     const m=o.match||{}; const ms=k=>String(m[k]||"").trim();
-    state.report={overview:String(o.overview||"").trim(), strongest:list(o.strongest,["topic","summary"]).slice(0,3), shifts:list(o.shifts,["topic","summary"]).slice(0,3), follow:list(o.follow,["topic","item","why"]).slice(0,5), match:{name:ms("name"),role:ms("role"),overlap:ms("overlap"),differ:ms("differ")}};
+    const sp=x=>{ x=x||{}; const n=(v,d,lo,hi)=>{ v=Number(v); return isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):d; }; return {pos:n(x.pos,50,0,100),spread:n(x.spread,40,5,50),basis:String(x.basis||"").trim()}; };
+    const spec={}; for(const sc of SCALES) spec[sc.id]=sp(o.spectrum&&o.spectrum[sc.id]);
+    state.report={overview:String(o.overview||"").trim(), spectrum:spec, strongest:list(o.strongest,["topic","summary"]).slice(0,3), shifts:list(o.shifts,["topic","summary"]).slice(0,3), follow:list(o.follow,["topic","item","why"]).slice(0,5), match:{name:ms("name"),role:ms("role"),overlap:ms("overlap"),differ:ms("differ")}};
   });
 }
 function reportText(){
   const r=state.report; if(!r) return "";
   const L=[]; L.push("Your report"); L.push(""); L.push(r.overview); L.push("");
+  if(r.spectrum&&SCALES.some(sc=>r.spectrum[sc.id])){ L.push("Where your views sit"); let grp="";
+    for(const sc of SCALES){ const d=r.spectrum[sc.id]; if(!d) continue;
+      if(sc.group!==grp){ grp=sc.group; L.push(grp); }
+      L.push("- "+sc.title+". "+leaning(d,sc.left,sc.right)+". "+d.basis); }
+    L.push("This is a rough placement from your own answers only."); L.push(""); }
   L.push("Your confidence by topic");
   for(const g of pillarGroups()){ L.push(g.name+" (average "+g.avg+")"); for(const t of g.rows) L.push("- "+t.name+" "+(t.conf?t.conf+" of 5":"n/a")); } L.push("");
   L.push("Your strongest views"); for(const x of r.strongest) L.push("- "+x.topic+". "+x.summary); L.push("");
@@ -830,6 +871,29 @@ function pillarGroups(){
   }
   for(const g of gs){ const v=g.rows.filter(r=>r.conf); g.avg=v.length?(v.reduce((a,r)=>a+r.conf,0)/v.length).toFixed(1):"n/a"; }
   return gs;
+}
+function leaning(d,left,right){
+  const k=Math.abs(d.pos-50); if(k<=10) return "Neutral or mixed";
+  return (k>40?"Extremely":k>25?"Moderately":"Slightly")+" toward "+(d.pos<50?left:right).toLowerCase();
+}
+function scaleRow(title,left,right,d){
+  const lo=Math.max(0,d.pos-d.spread), hi=Math.min(100,d.pos+d.spread);
+  return el("div",{class:"scale"},
+    el("div",{class:"stitle"},el("b",{text:title}),el("span",{text:leaning(d,left,right)})),
+    el("div",{class:"strack",role:"img","aria-label":title+" scale, "+leaning(d,left,right)},
+      el("i",{class:"srange",style:"left:"+lo+"%;width:"+(hi-lo)+"%"}), el("i",{class:"sdot",style:"left:"+d.pos+"%"})),
+    el("div",{class:"sends"},el("span",{text:left}),el("span",{text:right})),
+    d.basis?el("p",{class:"why",text:d.basis}):null);
+}
+function spectrumCard(sp){
+  const c=el("div",{class:"card"},el("h3",{text:"Where your views sit"}),
+    el("p",{class:"why",text:"The dot reflects an estimate of where you stand on the spectrum in consideration of your responses, with the shaded band showing how uncertain the estimate is. A wide band means your views were mixed or few related topics were covered."}));
+  let grp="";
+  for(const sc of SCALES){ const d=sp[sc.id]; if(!d) continue;
+    if(sc.group!==grp){ grp=sc.group; c.append(el("div",{class:"phead"},el("b",{text:grp}))); }
+    c.append(scaleRow(sc.title,sc.left,sc.right,d)); }
+  c.append(el("p",{class:"why",text:"This is a rough placement from your own answers only. Scales cannot capture every view, so treat it as a starting point and not a label."}));
+  return c;
 }
 function chartCard(){
   const c=el("div",{class:"card"},el("h3",{text:"Your confidence by topic"}),
@@ -875,6 +939,7 @@ function renderReport(){
   const sec=(title,items,fmt,empty)=>el("div",{class:"card"},el("h3",{text:title}),
     ...(items.length?items.map(x=>el("p",{class:"final-take"},...fmt(x))):[el("p",{class:"why",text:empty||""})]));
   p.append(el("p",{class:"scope",text:r.overview}),
+    (r.spectrum&&SCALES.some(sc=>r.spectrum[sc.id]))?spectrumCard(r.spectrum):null,
     chartCard(),
     sec("Your strongest views",r.strongest,x=>[el("b",{text:x.topic+". "}),x.summary]),
     sec("Biggest shifts in your thinking",r.shifts,x=>[el("b",{text:x.topic+". "}),x.summary],"You did not describe a shift this year. This was your first year, so shifts will show up when you repeat the interview next year."),
