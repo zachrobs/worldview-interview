@@ -141,6 +141,21 @@ a.btn.example{font-weight:600;padding:8px 16px;box-shadow:0 0 0 3px var(--accent
 .chip.a-little{background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .chip.a-opposed{background:transparent;border-color:var(--ink);font-weight:600}
 .chip.a-unknown{background:transparent;border-style:dashed;color:var(--muted)}
+.rcard{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.rtop{display:flex;gap:12px;align-items:center}
+.rname{flex:1;min-width:0}
+.rscore{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.rpct{font-family:var(--font-display);font-size:34px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.rbar.big{height:12px;margin:12px 0}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 10px}
+.metric{min-width:0}
+.mtitle{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.mline{display:flex;align-items:center;gap:8px;margin:4px 0}
+.mpct{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.mbar{height:6px;border-radius:4px;background:var(--line);overflow:hidden}
+.mbar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.hpct{font-family:var(--font-body);font-size:12px;font-weight:400;color:var(--muted)}
+@media (max-width:560px){.metrics{grid-template-columns:1fr}.rpct{font-size:28px}}
 .mxwrap{overflow-x:auto}
 table.mx{border-collapse:collapse;width:100%;font-size:13px}
 table.mx th,table.mx td{border-bottom:1px solid var(--line);padding:8px 8px;text-align:left;vertical-align:top}
@@ -1029,7 +1044,7 @@ async function researchOne(name){
     if(o.found===false) return {failed:true,name,error:"Claude could not find enough about this person."};
     const topics={}; for(const x of (Array.isArray(o.topics)?o.topics:[])){ if(x&&x.id) topics[String(x.id)]={views:String(x.views||"").trim(),record:String(x.record||"").trim()}; }
     const src=(Array.isArray(d.sources)?d.sources:[]).filter(s=>s&&/^https?:\/\//.test(String(s.url))).map(s=>({title:String(s.title||s.url),url:String(s.url)}));
-    return {name:String(o.name||name).trim()||name, office:String(o.office||"").trim(), ambiguous:!!o.ambiguous, note:String(o.note||"").trim(), topics, sources:src};
+    return {name:String(o.name||name).trim()||name, office:String(o.office||"").trim().slice(0,80), ambiguous:!!o.ambiguous, note:String(o.note||"").trim(), topics, sources:src};
   }catch(e){
     if(e.code==="passcode"){ showLock("Enter your passcode to continue."); throw new Error("Enter your passcode to continue."); }
     return {failed:true,name,error:(e&&e.message)||"Research failed."};
@@ -1065,25 +1080,37 @@ function makeComparison(){
 const avgOf = (c,key) => { const v=POLICY.map(t=>ALIGN[c[key][t.id]].score).filter(x=>x!==null); return {avg:v.length?v.reduce((a,b)=>a+b,0)/v.length:null,n:v.length}; };
 const labelOfAvg = a => a===null?"unknown":a>=2.5?"close":a>=1.5?"partial":a>=0.5?"little":"opposed";
 function overallOf(c){ const p=[avgOf(c,"v").avg,avgOf(c,"r").avg].filter(x=>x!==null); return p.length?p.reduce((a,b)=>a+b,0)/p.length:null; }
+const pctOf = a => a===null?null:Math.round(a/3*100);
+const pctText = a => a===null?"No data":pctOf(a)+"%";
+function metric(title,a){
+  const lab=labelOfAvg(a);
+  return el("div",{class:"metric"},el("div",{class:"mtitle",text:title}),
+    el("div",{class:"mline"},el("span",{class:"mpct",text:pctText(a)}),el("span",{class:"chip a-"+lab,text:ALIGN[lab].label})),
+    el("div",{class:"mbar"},el("i",{style:"width:"+(a===null?0:pctOf(a))+"%"})));
+}
 function topicsKnown(c){ return POLICY.filter(t=>c.v[t.id]!=="unknown"||c.r[t.id]!=="unknown").length; }
 function rankedCands(){ const r=state.cand.result; return r?r.candidates.map((c,i)=>({c,i,o:overallOf(c)})).sort((a,b)=>(b.o===null?-1:b.o)-(a.o===null?-1:a.o)||a.i-b.i):[]; }
 function chip(prefix,key){ return el("span",{class:"chip a-"+key,text:prefix+" "+ALIGN[key].short}); }
 function candLink(s){ return el("li",{},el("a",{href:s.url,target:"_blank",rel:"noopener noreferrer",text:s.title})); }
 function compareResults(){
   const r=state.cand.result, rk=rankedCands(), out=[];
-  const rank=el("div",{class:"card wide"},el("h3",{text:"Closest overall"}),
-    el("p",{class:"why",text:"Ordered by average closeness to your recorded views on the policy topics where enough information was found. Missing information is left out, not counted against anyone. This is not a voting recommendation."}));
+  const rank=el("div",{class:"card wide"},el("h3",{text:"Alignment with your worldview"}),
+    el("p",{class:"why",text:"Candidates are ordered from highest to lowest overall alignment. This is not a voting recommendation."}));
   rk.forEach((x,n)=>{
     const o=x.o, lab=labelOfAvg(o), vv=avgOf(x.c,"v"), rr=avgOf(x.c,"r");
-    rank.append(el("div",{class:"rrow"},
-      el("span",{class:"rnum",text:String(n+1)}),
-      el("div",{class:"rmain"},el("b",{text:x.c.name}),el("div",{class:"why",text:x.c.office||""}),
-        el("div",{class:"rbar"},el("i",{style:"width:"+(o===null?0:Math.round(o/3*100))+"%"})),
-        el("div",{class:"chips"},el("span",{class:"chip a-"+lab,text:"Overall "+ALIGN[lab].label}),chip("Views",labelOfAvg(vv.avg)),chip("Record",labelOfAvg(rr.avg)),el("span",{class:"why",text:topicsKnown(x.c)+" of "+POLICY.length+" topics had enough information"})))));
+    rank.append(el("div",{class:"rcard"},
+      el("div",{class:"rtop"},
+        el("span",{class:"rnum",text:String(n+1)}),
+        el("div",{class:"rname"},el("b",{text:x.c.name}),el("div",{class:"why",text:x.c.office||""})),
+        el("div",{class:"rscore"},el("span",{class:"rpct",text:pctText(o)}),el("span",{class:"chip a-"+lab,text:ALIGN[lab].label}))),
+      el("div",{class:"rbar big"},el("i",{style:"width:"+(o===null?0:pctOf(o))+"%"})),
+      el("div",{class:"metrics"},metric("Stated views",vv.avg),metric("Past record",rr.avg)),
+      el("div",{class:"why",text:"Based on "+topicsKnown(x.c)+" of "+POLICY.length+" topics with enough information"})));
   });
+  rank.append(el("p",{class:"why",text:"How scores work. Each topic counts as 100 for a close match, 67 for a partial match, 33 for little overlap, and 0 for opposed. Topics without enough information are left out. A score is the average of the topics that count, and the overall score averages stated views and past record."}));
   out.push(rank);
   const tbl=el("table",{class:"mx"});
-  tbl.append(el("thead",{},el("tr",{},el("th",{text:"Topic"}),...rk.map(x=>el("th",{text:x.c.name})))));
+  tbl.append(el("thead",{},el("tr",{},el("th",{text:"Topic"}),...rk.map(x=>el("th",{},x.c.name,el("div",{class:"hpct",text:pctText(x.o)+" overall"}))))));
   const tb=el("tbody");
   for(const t of POLICY) tb.append(el("tr",{},el("th",{scope:"row",text:t.name}),...rk.map(x=>el("td",{},chip("Views",x.c.v[t.id]),chip("Record",x.c.r[t.id])))));
   tbl.append(tb);
@@ -1095,7 +1122,7 @@ function compareResults(){
     for(const t of POLICY){ const n=c.research[t.id]||{}; if(!n.views&&!n.record) continue;
       det.append(el("p",{class:"final-take"},el("b",{text:t.name+". "}),n.views?el("span",{},el("em",{text:"Views "}),n.views+" "):null,n.record?el("span",{},el("em",{text:"Record "}),n.record):null)); }
     if(c.sources.length) det.append(el("p",{class:"why",text:"Sources found"}),el("ul",{class:"srcs"},...c.sources.map(candLink)));
-    out.push(el("div",{class:"card wide"},el("h3",{text:c.name}),c.office?el("p",{class:"why",text:c.office}):null,
+    out.push(el("div",{class:"card wide"},el("h3",{text:c.name+" · "+pctText(x.o)+" overall"}),c.office?el("p",{class:"why",text:c.office}):null,
       c.note?el("p",{class:"why",text:c.note}):null,
       c.ambiguous?el("p",{class:"why",text:"Several people share this name. Check that this is the person you meant."}):null,
       c.summary?el("p",{class:"final-take",text:c.summary}):null,
@@ -1109,8 +1136,8 @@ function compareResults(){
 function comparisonText(){
   const r=state.cand.result; if(!r) return "";
   const L=["Candidate comparison","Researched on "+r.when+". Not a voting recommendation.",""];
-  L.push("Closest overall");
-  rankedCands().forEach((x,n)=>{ const c=x.c; L.push((n+1)+". "+c.name+(c.office?" ("+c.office+")":"")+". Overall "+ALIGN[labelOfAvg(x.o)].label+". Views "+ALIGN[labelOfAvg(avgOf(c,"v").avg)].label+". Record "+ALIGN[labelOfAvg(avgOf(c,"r").avg)].label+"."); if(c.summary) L.push("   "+c.summary); });
+  L.push("Alignment with your worldview");
+  rankedCands().forEach((x,n)=>{ const c=x.c; L.push((n+1)+". "+c.name+(c.office?" ("+c.office+")":"")+". Overall "+pctText(x.o)+", "+ALIGN[labelOfAvg(x.o)].label+". Stated views "+pctText(avgOf(c,"v").avg)+", "+ALIGN[labelOfAvg(avgOf(c,"v").avg)].label+". Past record "+pctText(avgOf(c,"r").avg)+", "+ALIGN[labelOfAvg(avgOf(c,"r").avg)].label+"."); if(c.summary) L.push("   "+c.summary); });
   L.push(""); L.push("Topic by topic");
   for(const t of POLICY){ L.push(t.name); for(const x of rankedCands()) L.push("- "+x.c.name+". Views "+ALIGN[x.c.v[t.id]].label+". Record "+ALIGN[x.c.r[t.id]].label+"."); }
   return L.join("\n");
