@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 /* Layout idea: topic rail on the left, one interview at a time on the right, export bar on top. */
 :root{
@@ -111,6 +110,8 @@ dialog p{margin:6px 0}
 .vstatus{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-weight:500;align-self:flex-start}
 .vstatus .dot{width:12px;height:12px;border-radius:50%;background:var(--muted);flex:none}
 .vstatus.live .dot{background:var(--accent);box-shadow:0 0 0 6px var(--accent-soft)}
+a.btn.primary{color:var(--accent-ink)}
+a.btn.example{font-weight:600;padding:8px 16px;box-shadow:0 0 0 3px var(--accent-soft)}
 a.btn{color:var(--ink);text-decoration:none;display:inline-block;font-size:14px;line-height:1.4}
 .scale{margin:12px 0 2px}
 .stitle{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}
@@ -145,30 +146,14 @@ a.btn{color:var(--ink);text-decoration:none;display:inline-block;font-size:14px;
     <div class="progress"><span id="progText">0 of 19 done</span><div class="bar"><i id="progBar"></i></div></div>
     <div class="actions">
       <div class="seg" id="voiceSeg" hidden role="group" aria-label="How Claude asks questions"><span class="seglabel">Claude asks</span><button id="vOn" type="button" aria-pressed="true">Out loud</button><button id="vOff" type="button" aria-pressed="false">Text only</button></div>
-      <a class="btn" href="/example-report.html" target="_blank" rel="noopener">Example report</a>
+      <a class="btn primary example" href="/example-report.html" target="_blank" rel="noopener">Example report <span aria-hidden="true">↗</span></a>
       <button class="btn" id="btnClear" type="button">Clear my data</button>
-      <button class="btn" id="btnCopy" type="button">Copy 2026 rows</button>
-      <button class="btn primary" id="btnXlsx" type="button">Download .xlsx</button>
     </div>
   </header>
   <div class="mobile-pick" style="grid-column:1/-1"><select id="pick" aria-label="Choose a topic"></select></div>
   <nav class="rail" id="rail" aria-label="Topics"></nav>
   <main id="panel"></main>
 </div>
-<dialog class="export" id="dlg">
-  <h3>Copy 2026 rows</h3>
-  <p class="note" id="dlgNote"></p>
-  <p><b>Positions tab</b>, paste into F4 (2026 confidence, then 2026 shift)</p>
-  <textarea id="tsvA" readonly></textarea>
-  <div class="row"><button class="btn small" data-copy="tsvA" type="button">Copy this block</button></div>
-  <p><b>Take tab</b>, paste into E4 (take, what moved the needle, steelman, crux)</p>
-  <textarea id="tsvB" readonly></textarea>
-  <div class="row"><button class="btn small" data-copy="tsvB" type="button">Copy this block</button></div>
-  <p><b>Year Context tab</b>, paste into B4 (2026 note)</p>
-  <textarea id="tsvC" readonly style="min-height:60px"></textarea>
-  <div class="row"><button class="btn small" data-copy="tsvC" type="button">Copy this block</button><span class="spacer"></span><button class="btn small" id="dlgClose" type="button">Close</button></div>
-  <p class="note" id="cpMsg"></p>
-</dialog>
 <dialog class="export" id="lock">
   <h3>Enter your passcode</h3>
   <p class="note">Enter the passcode you were given. Your answers are sent to Claude to write questions and drafts. They are saved only in this browser, and you can clear them with the Clear my data button.</p>
@@ -1023,7 +1008,6 @@ async function downloadXlsx(){
 
 /* ---------- Wire up ---------- */
 $("#pick").addEventListener("change",e=>setCurrent(e.target.value));
-$("#btnCopy").addEventListener("click",openCopy);
 $("#btnClear").addEventListener("click",()=>{
   if(!window.confirm("Clear all of your saved answers and your report from this browser?")) return;
   stopSpeech(); convo=false; if(dict&&dictOn) dict.stop().catch(()=>{});
@@ -1031,11 +1015,8 @@ $("#btnClear").addEventListener("click",()=>{
   for(const t of ITEMS){ state.topics[t.id]={messages:[],draft:null,final:null,editing:false}; }
   state.report=null; state.current="YR"; active.clear(); render();
 });
-$("#btnXlsx").addEventListener("click",downloadXlsx);
 $("#vOn").addEventListener("click",()=>setVoice(true));
 $("#vOff").addEventListener("click",()=>setVoice(false));
-document.querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",()=>copyBlock(b.dataset.copy)));
-$("#dlgClose").addEventListener("click",()=>$("#dlg").close());
 $("#lockBtn").addEventListener("click",()=>{ passcode=$("#lockInput").value.trim(); tryUnlock(); });
 $("#lockInput").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); passcode=$("#lockInput").value.trim(); tryUnlock(); } });
 render();
