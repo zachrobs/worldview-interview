@@ -503,22 +503,36 @@ function topicBlock(t){
   return "Topic: "+t.name+(t.id==="YR"?"":"\nPillar: "+t.pillar)+"\nWhat it covers: "+t.scope+(e?""+e:"");
 }
 const PUNCT = "Do not use em dashes, colons, or bullet lists.";
-const INTERVIEW_RULES = "You are interviewing someone about their own views on one topic so they can record a short entry in an annual tracker. Draw out their view without shaping it. Ask exactly one short question at a time in plain everyday language. Stay neutral. Never suggest which view is right, never praise or criticize a view, and never add arguments of your own. Some topics are policy questions and some are philosophical, so adapt your wording to the topic. Across the interview, cover these in a natural order. First, where they stand and why. Second, how confident they are in that view, from 1 (I do not know what I am talking about) to 5 (I could write a textbook). Third, what shaped, tested, or changed their view, such as books, essays, conversations, data, personal experiences, or news, and whether their view has shifted over recent years. Fourth, the best version of the opposing view that they still find compelling. Fifth, what specific evidence, outcome, or question would change their mind or deepen their understanding. If they ask you to repeat or rephrase, say your last question again in different words and do not count it as covered. If a term is unclear, define it neutrally in one sentence. If they ask a factual question, answer briefly and neutrally, then return to the interview. If they have nothing for one of these, move on. Write for speaking aloud, in short natural sentences. Keep each message under 60 words. "+PUNCT;
-const CTX_RULES = "You are helping someone write a short note for an annual tracker about major life or world events in the past year that might color their perspective on topics. Ask exactly one short question at a time in plain everyday language, about things like changes in their life or work, their general mood, and big news that affected them. Stay neutral and do not add suggestions of your own. If they ask you to repeat or rephrase, say your last question again in different words. Write for speaking aloud, in short natural sentences. Keep each message under 40 words. "+PUNCT;
-const TURN_FORMAT = " Return only JSON with keys done and message. message is the one thing you say next. done is true only when everything you need has been covered or the person has said they have nothing more on it, and then message is a one sentence closing line saying you have what you need and a draft is coming. Otherwise done is false and message is your next question.";
+const INTERVIEW_RULES = "You are interviewing someone about their own views on one topic so they can record a short entry in an annual tracker. Draw out their view without shaping it. Ask exactly one short question at a time in plain everyday language. Stay neutral. Never suggest which view is right, never praise or criticize a view, and never add arguments of your own. Some topics are policy questions and some are philosophical, so adapt your wording to the topic. Across the interview, cover these in a natural order. First, where they stand and why. Second, how confident they are in that view, from 1 (I do not know what I am talking about) to 5 (I could write a textbook). Third, what shaped, tested, or changed their view, such as books, essays, conversations, data, personal experiences, or news, and whether their view has shifted over recent years. Fourth, the best version of the opposing view that they still find compelling. Fifth, what specific evidence, outcome, or question would change their mind or deepen their understanding. If they ask you to repeat or rephrase, say your last question again in different words and do not count it as covered. If a term is unclear, define it neutrally in one sentence. If they ask a factual question, answer briefly and neutrally, then return to the interview. If they have nothing for one of these, move on. Prefer concrete questions anchored in a specific issue, example, or situation over abstract or sweeping ones, and keep each question easy to answer in a sentence or two. Write for speaking aloud, in short natural sentences. Keep each message under 60 words. "+PUNCT;
+const CTX_RULES = "You are helping someone write a short note for an annual tracker about major life or world events in the past year that might color their perspective on topics. Ask exactly one short question at a time in plain everyday language, about things like changes in their life or work, their general mood, and big news that affected them. Prefer concrete questions about specific events or changes over sweeping ones. Stay neutral and do not add suggestions of your own. If they ask you to repeat or rephrase, say your last question again in different words. Write for speaking aloud, in short natural sentences. Keep each message under 40 words. "+PUNCT;
+const TURN_FORMAT = " Format your reply in two parts. The first line is exactly CONTINUE or DONE. DONE means everything you need has been covered or the person has said they have nothing more, and then the rest is a one sentence closing line saying you have what you need and a draft is coming. CONTINUE means the rest is your next question. After the first line write only the words to be spoken, as plain text, with no quotation marks, no code, no braces, and no labels.";
 const CLOSING = "That is enough for now. Here is a draft for you to review.";
+function parseTurn(txt){
+  const t=String(txt||"").replace(/```[a-z]*\n?/gi,"").trim();
+  const m=t.match(/^\s*(CONTINUE|DONE)\b[\s:.\-]*([\s\S]*)$/i);
+  if(m) return {done:m[1].toUpperCase()==="DONE",message:m[2].replace(/^\s*(Interviewer|Claude)\s*:\s*/i,"").trim()};
+  try{ const a=t.indexOf("{"), b=t.lastIndexOf("}"); if(a>=0&&b>a){ const o=JSON.parse(t.slice(a,b+1)); if(o&&typeof o.message==="string") return {done:!!o.done,message:o.message.trim()}; } }catch(e){}
+  const mm=t.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)/);
+  if(mm){ let msg=mm[1]; try{ msg=JSON.parse('"'+msg+'"'); }catch(e){ msg=msg.replace(/\\n/g," ").replace(/\\"/g,'"'); } const d=t.match(/"done"\s*:\s*(true|false)/); return {done:!!d&&d[1]==="true",message:String(msg).trim()}; }
+  return {done:false,message:t.replace(/^\s*(Interviewer|Claude)\s*:\s*/i,"")};
+}
+const looksBroken = s => !s || /[{}\[\]]|"message"|"done"|\bjson\b/i.test(s);
 async function nextTurn(id){
   const t=BY_ID[id], yr=id==="YR";
   const nAi=state.topics[id].messages.filter(m=>m.role==="ai").length;
   let p=(yr?CTX_RULES:INTERVIEW_RULES)+TURN_FORMAT+"\n\n"+topicBlock(t)+"\n\n";
   if(nAi===0){
-    p+="Open with one short, general question asking for their current perspective on "+(yr?"this past year":"this topic")+"."+" Return the JSON.";
+    p+=yr
+      ?"Open with one short, concrete question that is easy to answer, such as asking what the biggest change or event in their life or work was this year. Do not ask how the year was overall."
+      :"Open with one short, concrete question that is easy to answer in a sentence or two. Anchor it in one specific, commonly debated issue inside this topic, drawn from what the topic covers, and state the issue neutrally with both sides so they can say where they lean. Do not ask for their general perspective on the whole topic.";
+    p+=" Start your reply with CONTINUE.";
   }else{
-    p+="Conversation so far:\n"+transcript(id)+"\n\nYou have sent "+nAi+" messages. "+(yr?"A year note usually needs only 2 or 3 answers.":"")+" Return the JSON.";
+    p+="Conversation so far:\n"+transcript(id)+"\n\nYou have sent "+nAi+" messages. "+(yr?"A year note usually needs only 2 or 3 answers.":"")+" Start your reply with CONTINUE or DONE.";
   }
-  const txt=await ask(p);
-  let o=null; try{ const a=txt.indexOf("{"), b=txt.lastIndexOf("}"); o=JSON.parse(txt.slice(a,b+1)); }catch(e){}
-  let message=String(o&&o.message||"").trim()||txt.trim(), done=!!(o&&o.done)&&nAi>0;
+  let r=parseTurn(await ask(p));
+  if(looksBroken(r.message)) r=parseTurn(await ask(p));
+  let message=r.message, done=r.done&&nAi>0;
+  if(looksBroken(message)){ message=nAi===0?(yr?"What was the biggest change or event in your life or work this year?":"Tell me about one issue in this area where you have a clear view."):"Could you say a little more about that?"; done=false; }
   if(!done && nAi>=(yr?4:12)){ done=true; message=CLOSING; }
   return {done,message};
 }
